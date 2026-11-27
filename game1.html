@@ -1,0 +1,2885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Deep Space Arcade: Reactor Survival</title>
+  <script src="questionbank.js"></script>
+  <style>
+    :root {
+      --bg-void: #040712;
+      --bg-panel: rgba(9, 16, 36, 0.92);
+      --border-glow: rgba(0, 240, 255, 0.42);
+      --cyan: #00f0ff;
+      --blue: #3b82f6;
+      --purple: #a855f7;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --font-display: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      --font-mono: 'Cascadia Code', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--font-display);
+      touch-action: none;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #0c1736 0%, #050916 58%, #02040a 100%);
+    }
+
+    canvas#game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Low Energy Pulsing Red Border Overlay */
+    #low-energy-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      box-shadow: inset 0 0 60px 14px rgba(239, 68, 68, 0.85), inset 0 0 14px 4px rgba(255, 60, 60, 0.95);
+      border: 3px solid rgba(239, 68, 68, 0.8);
+      transition: opacity 0.15s ease;
+    }
+
+    /* Celebratory Fireworks Overlay Canvas */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    /* HUD Bar */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding: max(10px, env(safe-area-inset-top)) 14px 10px;
+      background: linear-gradient(180deg, rgba(4, 8, 22, 0.94) 0%, rgba(4, 8, 22, 0.65) 75%, transparent 100%);
+      pointer-events: none;
+      display: none;
+    }
+
+    #hud.active {
+      display: block;
+    }
+
+    .hud-grid {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 16px;
+      align-items: center;
+    }
+
+    .hud-top-row {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.84rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .hud-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 28, 58, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.78rem;
+      color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.14);
+    }
+
+    .pill.purple {
+      border-color: rgba(168, 85, 247, 0.45);
+      color: #d8b4fe;
+    }
+
+    .pill.amber {
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    .hud-actions-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .bar-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+    }
+
+    .bar-track {
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      transition: width 0.18s linear, background-color 0.25s ease;
+    }
+
+    #reactor-fill {
+      background: linear-gradient(90deg, #06b6d4, #22d3ee, #67e8f9);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.65);
+    }
+
+    #reactor-fill.warning {
+      background: linear-gradient(90deg, #ea580c, #f59e0b);
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.7);
+    }
+
+    #reactor-fill.critical {
+      background: linear-gradient(90deg, #b91c1c, #ef4444, #fb7185);
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.85);
+    }
+
+    #xp-fill {
+      width: 0%;
+      background: linear-gradient(90deg, #7c3aed, #a855f7, #ec4899);
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.65);
+    }
+
+    /* Desktop / Mobile Refuel + Mobile Fire Controls */
+    #bottom-controls {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      z-index: 22;
+      padding: 0 16px;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    #bottom-controls.active {
+      display: flex;
+    }
+
+    .ctrl-btn {
+      pointer-events: auto;
+      border: 2px solid rgba(0, 240, 255, 0.55);
+      background: rgba(8, 17, 40, 0.82);
+      color: var(--text-main);
+      border-radius: 16px;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: transform 0.08s ease, box-shadow 0.2s ease, opacity 0.2s ease, background 0.2s ease;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.94);
+    }
+
+    #btn-refuel {
+      padding: 14px 20px;
+      font-size: 0.92rem;
+      border-color: rgba(148, 163, 184, 0.35);
+      color: var(--text-muted);
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+    #btn-refuel.ready {
+      opacity: 1;
+      pointer-events: auto;
+      color: #fff;
+      border-color: #c084fc;
+      background: linear-gradient(135deg, rgba(126, 34, 206, 0.9), rgba(219, 39, 119, 0.85));
+      box-shadow: 0 0 24px rgba(168, 85, 247, 0.75);
+      animation: pulseRefuel 1.1s infinite ease-in-out;
+    }
+
+    @keyframes pulseRefuel {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 18px rgba(168, 85, 247, 0.65); }
+      50% { transform: scale(1.04); box-shadow: 0 0 30px rgba(236, 72, 153, 0.95); }
+    }
+
+    #btn-fire {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      font-size: 0.95rem;
+      border-color: rgba(0, 240, 255, 0.75);
+      background: radial-gradient(circle, rgba(0, 240, 255, 0.28) 0%, rgba(6, 18, 44, 0.88) 75%);
+      color: var(--cyan);
+      box-shadow: 0 0 22px rgba(0, 240, 255, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    #btn-fire.firing {
+      background: radial-gradient(circle, rgba(0, 240, 255, 0.55) 0%, rgba(14, 116, 144, 0.9) 80%);
+      color: #fff;
+      transform: scale(0.95);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #btn-fire {
+        width: auto;
+        height: auto;
+        border-radius: 14px;
+        padding: 12px 16px;
+        font-size: 0.8rem;
+        opacity: 0.72;
+      }
+    }
+
+    /* Screens & Modals */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(3, 6, 18, 0.78);
+      backdrop-filter: blur(8px);
+      overflow-y: auto;
+    }
+
+    .overlay-screen.active {
+      display: flex;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 560px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-glow);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 0 40px rgba(0, 240, 255, 0.16), 0 20px 50px rgba(0, 0, 0, 0.75);
+      position: relative;
+      max-height: 92dvh;
+      overflow-y: auto;
+    }
+
+    .panel-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .title-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      background: rgba(0, 240, 255, 0.12);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: clamp(1.55rem, 4.5vw, 2.2rem);
+      line-height: 1.12;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      background: linear-gradient(90deg, #ffffff 0%, #67e8f9 55%, #c084fc 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      line-height: 1.45;
+      margin-top: 6px;
+    }
+
+    .gear-btn {
+      flex-shrink: 0;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text-main);
+      font-size: 1.3rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.18s ease;
+    }
+
+    .gear-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      transform: rotate(35deg);
+    }
+
+    /* Mastery Box */
+    .mastery-card {
+      margin: 18px 0;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+
+    .mastery-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .mastery-count {
+      font-family: var(--font-mono);
+      color: #34d399;
+    }
+
+    .mastery-bar-track {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(2, 6, 23, 0.85);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .mastery-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10b981, #22d3ee);
+      transition: width 0.35s ease;
+    }
+
+    /* Buttons */
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.2s ease, background 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #06b6d4);
+      color: #fff;
+      box-shadow: 0 6px 24px rgba(6, 182, 212, 0.38);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 8px 28px rgba(6, 182, 212, 0.58);
+    }
+
+    .btn-continue {
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      color: #fff;
+      box-shadow: 0 6px 24px rgba(168, 85, 247, 0.38);
+    }
+
+    .btn-ghost {
+      background: rgba(15, 23, 42, 0.85);
+      border-color: rgba(148, 163, 184, 0.32);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      padding: 11px 16px;
+    }
+
+    .btn-ghost:hover {
+      color: var(--text-main);
+      border-color: rgba(248, 113, 113, 0.65);
+    }
+
+    .controls-guide {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .guide-box {
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 10px;
+      padding: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      line-height: 1.45;
+    }
+
+    .guide-box strong {
+      color: var(--cyan);
+      display: block;
+      margin-bottom: 3px;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* MCQ Terminal */
+    .mcq-panel {
+      max-width: 620px;
+      border-color: rgba(168, 85, 247, 0.55);
+      box-shadow: 0 0 45px rgba(168, 85, 247, 0.25), 0 20px 50px rgba(0, 0, 0, 0.85);
+    }
+
+    .mcq-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tax-badge {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 8px;
+      text-transform: uppercase;
+    }
+
+    .tax-1 { background: rgba(6, 182, 212, 0.18); color: #67e8f9; border: 1px solid rgba(6, 182, 212, 0.45); }
+    .tax-2 { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .tax-3 { background: rgba(168, 85, 247, 0.22); color: #e9d5ff; border: 1px solid rgba(168, 85, 247, 0.55); }
+
+    .mcq-question {
+      font-size: 1.06rem;
+      line-height: 1.5;
+      font-weight: 600;
+      color: #f8fafc;
+      margin-bottom: 16px;
+      padding: 14px;
+      background: rgba(2, 6, 23, 0.65);
+      border-radius: 12px;
+      border-left: 3px solid var(--cyan);
+    }
+
+    .mcq-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      padding: 13px 15px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: var(--text-main);
+      font-size: 0.95rem;
+      line-height: 1.4;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      transition: all 0.15s ease;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--cyan);
+      background: rgba(14, 116, 144, 0.22);
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+    }
+
+    .option-key {
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: rgba(30, 41, 59, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--cyan);
+    }
+
+    .option-btn.wrong {
+      border-color: var(--red);
+      background: rgba(127, 29, 29, 0.45);
+      opacity: 0.72;
+      animation: shakeX 0.32s ease;
+    }
+
+    .option-btn.wrong .option-key {
+      background: var(--red);
+      color: #fff;
+      border-color: var(--red);
+    }
+
+    .option-btn.correct {
+      border-color: var(--green);
+      background: rgba(6, 78, 59, 0.58);
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
+    }
+
+    .option-btn.correct .option-key {
+      background: var(--green);
+      color: #fff;
+      border-color: var(--green);
+    }
+
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-7px); }
+      75% { transform: translateX(7px); }
+    }
+
+    .mcq-feedback {
+      margin-top: 14px;
+      padding: 13px 14px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      line-height: 1.48;
+      display: none;
+    }
+
+    .mcq-feedback.show {
+      display: block;
+    }
+
+    .mcq-feedback.retry {
+      background: rgba(180, 83, 9, 0.25);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+    }
+
+    .mcq-feedback.success {
+      background: rgba(6, 78, 59, 0.38);
+      border: 1px solid rgba(16, 185, 129, 0.6);
+      color: #a7f3d0;
+    }
+
+    .mcq-feedback.fail {
+      background: rgba(127, 29, 29, 0.35);
+      border: 1px solid rgba(239, 68, 68, 0.6);
+      color: #fecaca;
+    }
+
+    .mcq-continue-wrap {
+      margin-top: 14px;
+      display: none;
+    }
+
+    .mcq-continue-wrap.show {
+      display: block;
+    }
+
+    /* Lecturer PIN & Settings */
+    .pin-input-wrap {
+      margin: 16px 0;
+      display: flex;
+      gap: 10px;
+    }
+
+    .pin-input {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(2, 6, 23, 0.9);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 1.2rem;
+      letter-spacing: 0.3em;
+      text-align: center;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .pin-input:focus {
+      border-color: var(--cyan);
+    }
+
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+
+    .setting-info h4 {
+      font-size: 0.95rem;
+      margin-bottom: 3px;
+    }
+
+    .setting-info p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .seg-toggle {
+      display: inline-flex;
+      background: rgba(2, 6, 23, 0.9);
+      border-radius: 9px;
+      padding: 3px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--cyan);
+      color: #04101f;
+    }
+
+    /* Post-Game Summary */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .stat-card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .stat-lbl {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .missed-details {
+      margin: 14px 0;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .missed-details summary {
+      padding: 12px 14px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: #fca5a5;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .missed-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .missed-list {
+      padding: 0 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .missed-item {
+      background: rgba(2, 6, 23, 0.75);
+      border-radius: 10px;
+      padding: 10px 12px;
+      border-left: 3px solid var(--red);
+      font-size: 0.84rem;
+      line-height: 1.42;
+    }
+
+    .missed-item .q-stem {
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 5px;
+    }
+
+    .missed-item .q-ans {
+      color: #34d399;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .missed-item .q-exp {
+      color: var(--text-muted);
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 80;
+      background: rgba(6, 78, 59, 0.94);
+      border: 1px solid #34d399;
+      color: #ecfdf5;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.28s ease;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas"></canvas>
+    <div id="low-energy-vignette"></div>
+    <canvas id="fx-canvas"></canvas>
+
+    <!-- In-Game HUD -->
+    <header id="hud">
+      <div class="hud-grid">
+        <div class="hud-top-row">
+          <div class="hud-badges">
+            <span class="pill" id="hud-level">SECTOR 1</span>
+            <span class="pill purple" id="hud-qprogress">Q 0 / 5</span>
+            <span class="pill amber" id="hud-score">SCORE 0</span>
+          </div>
+          <div class="hud-actions-right">
+            <button class="icon-btn" id="btn-mute" title="Toggle Audio">🔊 SFX</button>
+            <button class="icon-btn" id="btn-quit" title="Return to Title">✕ EXIT</button>
+          </div>
+        </div>
+
+        <div class="bar-block">
+          <div class="bar-label">
+            <span style="color:#67e8f9">⚡ REACTOR CORE</span>
+            <span id="reactor-pct">100%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" id="reactor-fill"></div>
+          </div>
+        </div>
+
+        <div class="bar-block">
+          <div class="bar-label">
+            <span style="color:#d8b4fe">💎 GEM XP CHARGE</span>
+            <span id="xp-pct">0%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" id="xp-fill"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- On-Screen Touch + Tactical Refuel Controls -->
+    <div id="bottom-controls">
+      <button class="ctrl-btn" id="btn-refuel">⚡ REFUEL (50%+ XP)</button>
+      <button class="ctrl-btn" id="btn-fire">FIRE</button>
+    </div>
+
+    <!-- Title Screen -->
+    <section id="screen-title" class="overlay-screen active">
+      <div class="panel">
+        <div class="panel-header-row">
+          <div>
+            <span class="title-badge">NETWORKING EDITION</span>
+            <h1>SPACE ARCADE:<br/>REACTOR SURVIVAL</h1>
+            <p class="subtitle">Pilot your interceptor through hostile cyber-swarms. Harvest prismatic gems and solve networking challenges to keep your Reactor Core alive.</p>
+          </div>
+          <button class="gear-btn" id="btn-lecturer-gear" title="Lecturer Settings">⚙</button>
+        </div>
+
+        <div class="mastery-card">
+          <div class="mastery-top">
+            <span>🧠 Question Bank Mastery</span>
+            <span class="mastery-count" id="title-mastery-text">Mastered: 0 / 0</span>
+          </div>
+          <div class="mastery-bar-track">
+            <div class="mastery-bar-fill" id="title-mastery-bar"></div>
+          </div>
+        </div>
+
+        <div class="btn-stack">
+          <button class="btn btn-continue" id="btn-continue" style="display:none;">⚡ CONTINUE (Lvl 2)</button>
+          <button class="btn btn-primary" id="btn-start-new">▶ LAUNCH MISSION (Lvl 1)</button>
+          <button class="btn btn-ghost" id="btn-reset-progress">↻ Reset My Progress</button>
+        </div>
+
+        <div class="controls-guide">
+          <div class="guide-box">
+            <strong>💻 Desktop Controls</strong>
+            WASD / Arrows to steer<br/>
+            Space / Click to fire<br/>
+            [E] or Button to Refuel
+          </div>
+          <div class="guide-box">
+            <strong>📱 Mobile Controls</strong>
+            Drag screen to steer<br/>
+            Hold [FIRE] button to shoot<br/>
+            Tap [REFUEL] at 50%+ XP
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MCQ Terminal Modal -->
+    <section id="screen-mcq" class="overlay-screen">
+      <div class="panel mcq-panel">
+        <div class="mcq-meta">
+          <span class="tax-badge tax-1" id="mcq-tax-badge">TAXONOMY LVL 1 • REFUEL +35%</span>
+          <span class="pill" id="mcq-sector-badge">SECTOR 1 • Q 1/5</span>
+        </div>
+        <div class="mcq-question" id="mcq-question-text">Loading question...</div>
+        <div class="mcq-options" id="mcq-options-list"></div>
+        <div class="mcq-feedback" id="mcq-feedback"></div>
+        <div class="mcq-continue-wrap" id="mcq-continue-wrap">
+          <button class="btn btn-primary" id="btn-mcq-resume">RESUME FLIGHT ⚡</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lecturer PIN Modal -->
+    <section id="screen-pin" class="overlay-screen">
+      <div class="panel" style="max-width: 400px;">
+        <span class="title-badge">RESTRICTED ACCESS</span>
+        <h2 style="font-size:1.35rem; margin-bottom:6px;">Lecturer Settings</h2>
+        <p class="subtitle">Enter the 4-digit Lecturer PIN to configure question sequencing.</p>
+        <div class="pin-input-wrap">
+          <input type="password" inputmode="numeric" maxlength="6" id="lecturer-pin-input" class="pin-input" placeholder="••••" />
+        </div>
+        <p id="pin-error" style="color:#f87171; font-size:0.84rem; min-height:20px; margin-bottom:10px;"></p>
+        <div class="btn-stack">
+          <button class="btn btn-primary" id="btn-pin-submit">UNLOCK SETTINGS</button>
+          <button class="btn btn-ghost" id="btn-pin-cancel">CANCEL</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lecturer Settings Modal -->
+    <section id="screen-settings" class="overlay-screen">
+      <div class="panel" style="max-width: 460px;">
+        <span class="title-badge">LECTURER CONTROL PANEL</span>
+        <h2 style="font-size:1.4rem; margin-bottom:14px;">Delivery Configuration</h2>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <h4>Question Sequence</h4>
+            <p>Order of questions presented per level</p>
+          </div>
+          <div class="seg-toggle" id="toggle-q-seq">
+            <button class="seg-btn" data-val="fixed">Fixed</button>
+            <button class="seg-btn" data-val="random">Randomized</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <h4>Option Sequence</h4>
+            <p>Order of A / B / C / D choices</p>
+          </div>
+          <div class="seg-toggle" id="toggle-o-seq">
+            <button class="seg-btn" data-val="fixed">Fixed</button>
+            <button class="seg-btn" data-val="random">Randomized</button>
+          </div>
+        </div>
+
+        <p id="settings-bank-info" style="font-size:0.82rem; color:var(--text-muted); margin: 12px 0;"></p>
+
+        <div class="btn-stack">
+          <button class="btn btn-primary" id="btn-settings-close">SAVE &amp; CLOSE</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Post-Game Summary Modal -->
+    <section id="screen-gameover" class="overlay-screen">
+      <div class="panel">
+        <span class="title-badge" style="border-color:rgba(239,68,68,0.5); color:#fca5a5; background:rgba(239,68,68,0.14);">REACTOR DEPLETED</span>
+        <h1 style="font-size:1.85rem;">MISSION SUMMARY</h1>
+        <p class="subtitle" id="gameover-subtitle">Your starfighter lost reactor containment.</p>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-val" id="sum-score">0</div>
+            <div class="stat-lbl">Final Score</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="sum-level">1</div>
+            <div class="stat-lbl">Level Reached</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="sum-accuracy">0%</div>
+            <div class="stat-lbl">Accuracy</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="sum-answered">0</div>
+            <div class="stat-lbl">Questions Answered</div>
+          </div>
+        </div>
+
+        <details class="missed-details" id="missed-details" style="display:none;">
+          <summary>
+            <span id="missed-summary-label">📋 Review Missed Questions (0)</span>
+            <span>▼</span>
+          </summary>
+          <div class="missed-list" id="missed-list"></div>
+        </details>
+
+        <div class="btn-stack">
+          <button class="btn btn-primary" id="btn-play-again">↻ REDEPLOY MISSION</button>
+          <button class="btn btn-ghost" id="btn-back-title">RETURN TO TITLE SCREEN</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="toast">Notification</div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 1. HIGH-DETAIL SVG AIRCRAFT & GEM SPRITES (NO BASIC SHAPES)
+    // =========================================================================
+    const toSvgImg = (svgStr) => {
+      const img = new Image();
+      img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgStr.trim())));
+      return img;
+    };
+
+    const SPRITES = {
+      // Player Starfighter: Supersonic swept-wing stealth interceptor with titanium armor & glowing cyan canopy
+      player: toSvgImg(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+          <defs>
+            <linearGradient id="hullMain" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#e2e8f0"/>
+              <stop offset="45%" stop-color="#64748b"/>
+              <stop offset="100%" stop-color="#1e293b"/>
+            </linearGradient>
+            <linearGradient id="wingDark" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#475569"/>
+              <stop offset="100%" stop-color="#0f172a"/>
+            </linearGradient>
+            <linearGradient id="canopyGlow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#a5f3fc"/>
+              <stop offset="50%" stop-color="#06b6d4"/>
+              <stop offset="100%" stop-color="#0e7490"/>
+            </linearGradient>
+            <linearGradient id="cyanTrim" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.1"/>
+              <stop offset="50%" stop-color="#00f0ff"/>
+              <stop offset="100%" stop-color="#00f0ff" stop-opacity="0.1"/>
+            </linearGradient>
+          </defs>
+          <!-- Wingtip Laser Cannons -->
+          <rect x="8" y="64" width="4" height="24" rx="1.5" fill="#94a3b8"/>
+          <rect x="116" y="64" width="4" height="24" rx="1.5" fill="#94a3b8"/>
+          <circle cx="10" cy="63" r="2.2" fill="#00f0ff"/>
+          <circle cx="118" cy="63" r="2.2" fill="#00f0ff"/>
+          <!-- Main Swept Wings -->
+          <polygon points="64,34 10,82 12,92 48,84 48,96 80,96 80,84 116,92 118,82" fill="url(#wingDark)" stroke="#94a3b8" stroke-width="1.2"/>
+          <!-- Inner Wing Armor Plates -->
+          <polygon points="56,48 22,82 48,79" fill="#334155" stroke="#64748b" stroke-width="0.9"/>
+          <polygon points="72,48 106,82 80,79" fill="#334155" stroke="#64748b" stroke-width="0.9"/>
+          <!-- Forward Canards -->
+          <polygon points="56,34 38,48 42,52 57,44" fill="#475569" stroke="#94a3b8" stroke-width="0.9"/>
+          <polygon points="72,34 90,48 86,52 71,44" fill="#475569" stroke="#94a3b8" stroke-width="0.9"/>
+          <!-- Rear Stabilizer Fins -->
+          <polygon points="48,88 34,108 48,104 54,96" fill="#1e293b" stroke="#64748b" stroke-width="1"/>
+          <polygon points="80,88 94,108 80,104 74,96" fill="#1e293b" stroke="#64748b" stroke-width="1"/>
+          <!-- Twin Engine Nacelles & Nozzles -->
+          <rect x="49" y="88" width="11" height="16" rx="2" fill="#0f172a" stroke="#475569" stroke-width="1"/>
+          <rect x="68" y="88" width="11" height="16" rx="2" fill="#0f172a" stroke="#475569" stroke-width="1"/>
+          <rect x="51" y="102" width="7" height="4" fill="#38bdf8"/>
+          <rect x="70" y="102" width="7" height="4" fill="#38bdf8"/>
+          <!-- Central Fuselage & Nose Cone -->
+          <polygon points="64,6 54,32 50,88 64,96 78,88 74,32" fill="url(#hullMain)" stroke="#cbd5e1" stroke-width="1.2"/>
+          <!-- Air Intakes -->
+          <polygon points="50,48 44,54 45,74 51,74" fill="#020617" stroke="#00f0ff" stroke-width="0.8"/>
+          <polygon points="78,48 84,54 83,74 77,74" fill="#020617" stroke="#00f0ff" stroke-width="0.8"/>
+          <!-- Neon Wing Energy Traces -->
+          <path d="M18,83 L47,66 M110,83 L81,66" stroke="#00f0ff" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>
+          <!-- Glowing Cyan Cockpit Canopy -->
+          <path d="M64,22 C58,28 57,46 60,55 L64,58 L68,55 C71,46 70,28 64,22 Z" fill="url(#canopyGlow)" stroke="#e0f2fe" stroke-width="1.1"/>
+          <path d="M62,27 C60,33 60,42 61,48" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
+          <!-- Dorsal Spine Details -->
+          <line x1="64" y1="58" x2="64" y2="90" stroke="#1e293b" stroke-width="1.5"/>
+          <rect x="61" y="66" width="6" height="12" rx="2" fill="#0f172a" stroke="#38bdf8" stroke-width="0.8"/>
+        </svg>
+      `),
+
+      // Glitch Bug: Angular cybernetic swarm interceptor with purple/cyan energy chassis
+      glitchBug: toSvgImg(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112">
+          <defs>
+            <linearGradient id="glitchHull" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#3b0764"/>
+              <stop offset="50%" stop-color="#1e1b4b"/>
+              <stop offset="100%" stop-color="#090d1e"/>
+            </linearGradient>
+            <radialGradient id="glitchCore" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="45%" stop-color="#e879f9"/>
+              <stop offset="100%" stop-color="#9333ea"/>
+            </radialGradient>
+          </defs>
+          <!-- Jagged Forward-Swept Interceptor Blades -->
+          <polygon points="56,96 14,54 8,84 34,74 44,90" fill="#1e1b4b" stroke="#a855f7" stroke-width="1.4"/>
+          <polygon points="56,96 98,54 104,84 78,74 68,90" fill="#1e1b4b" stroke="#a855f7" stroke-width="1.4"/>
+          <!-- Outer Cyber Wing Mandibles -->
+          <polygon points="24,62 18,20 34,42 46,66" fill="url(#glitchHull)" stroke="#22d3ee" stroke-width="1.3"/>
+          <polygon points="88,62 94,20 78,42 66,66" fill="url(#glitchHull)" stroke="#22d3ee" stroke-width="1.3"/>
+          <!-- Main Angular Chassis -->
+          <polygon points="56,102 40,62 46,24 56,38 66,24 72,62" fill="url(#glitchHull)" stroke="#c084fc" stroke-width="1.5"/>
+          <!-- Corrupted Circuit Traces -->
+          <path d="M22,36 L34,54 L46,54 M90,36 L78,54 L66,54" stroke="#22d3ee" stroke-width="1.6" fill="none"/>
+          <rect x="14" y="42" width="10" height="3" fill="#e879f9" opacity="0.85"/>
+          <rect x="88" y="48" width="10" height="3" fill="#22d3ee" opacity="0.85"/>
+          <!-- Glowing Cyber Core -->
+          <polygon points="56,48 64,62 56,78 48,62" fill="url(#glitchCore)" stroke="#f0abfc" stroke-width="1.2"/>
+          <!-- Twin Forward Emitter Tips -->
+          <circle cx="18" cy="20" r="2.6" fill="#22d3ee"/>
+          <circle cx="94" cy="20" r="2.6" fill="#22d3ee"/>
+        </svg>
+      `),
+
+      // Malware Drone: Sharp virus combat aircraft with matrix-green armor & twin target-locking nodes
+      malwareDrone: toSvgImg(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 116">
+          <defs>
+            <linearGradient id="malArmor" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e293b"/>
+              <stop offset="60%" stop-color="#14532d"/>
+              <stop offset="100%" stop-color="#052e16"/>
+            </linearGradient>
+            <linearGradient id="malBlade" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#0f172a"/>
+              <stop offset="50%" stop-color="#334155"/>
+              <stop offset="100%" stop-color="#0f172a"/>
+            </linearGradient>
+          </defs>
+          <!-- Heavy Serrated Delta Wings -->
+          <polygon points="58,98 8,44 18,28 46,50 48,22 58,34 68,22 70,50 98,28 108,44" fill="url(#malBlade)" stroke="#4ade80" stroke-width="1.4"/>
+          <!-- Armor Sub-Plates -->
+          <polygon points="58,92 26,46 44,54 58,82" fill="url(#malArmor)" stroke="#22c55e" stroke-width="1"/>
+          <polygon points="58,92 90,46 72,54 58,82" fill="url(#malArmor)" stroke="#22c55e" stroke-width="1"/>
+          <!-- Central Virus Fuselage -->
+          <polygon points="58,108 46,72 48,36 58,28 68,36 70,72" fill="#0f172a" stroke="#4ade80" stroke-width="1.5"/>
+          <!-- Matrix-Green Bio-Digital Vents -->
+          <path d="M51,48 L65,48 M50,56 L66,56 M51,64 L65,64" stroke="#22c55e" stroke-width="2" stroke-linecap="round"/>
+          <!-- Twin Target-Locking Sensor Nodes -->
+          <rect x="33" y="34" width="8" height="16" rx="2" fill="#020617" stroke="#4ade80" stroke-width="1.1"/>
+          <rect x="75" y="34" width="8" height="16" rx="2" fill="#020617" stroke="#4ade80" stroke-width="1.1"/>
+          <circle cx="37" cy="44" r="3" fill="#ef4444" stroke="#fca5a5" stroke-width="0.8"/>
+          <circle cx="79" cy="44" r="3" fill="#ef4444" stroke="#fca5a5" stroke-width="0.8"/>
+          <!-- Forward Nose Stinger -->
+          <polygon points="58,108 54,88 62,88" fill="#4ade80"/>
+        </svg>
+      `),
+
+      // Firewall Breacher: Heavy armored siege spaceship with dual reactor cores
+      firewallBreacher: toSvgImg(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">
+          <defs>
+            <linearGradient id="siegeMetal" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#475569"/>
+              <stop offset="50%" stop-color="#1e293b"/>
+              <stop offset="100%" stop-color="#0f172a"/>
+            </linearGradient>
+            <radialGradient id="reactorHot" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="45%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#dc2626"/>
+            </radialGradient>
+          </defs>
+          <!-- Outer Armored Siege Wings & Ram Pylons -->
+          <polygon points="22,34 42,26 48,92 20,104 12,72" fill="#1e293b" stroke="#ef4444" stroke-width="1.6"/>
+          <polygon points="122,34 102,26 96,92 124,104 132,72" fill="#1e293b" stroke="#ef4444" stroke-width="1.6"/>
+          <!-- Forward Siege Cannons -->
+          <rect x="20" y="96" width="7" height="20" rx="2" fill="#64748b" stroke="#cbd5e1" stroke-width="1"/>
+          <rect x="117" y="96" width="7" height="20" rx="2" fill="#64748b" stroke="#cbd5e1" stroke-width="1"/>
+          <circle cx="23.5" cy="116" r="2.8" fill="#fb923c"/>
+          <circle cx="120.5" cy="116" r="2.8" fill="#fb923c"/>
+          <!-- Main Heavy Dreadnought Bulkhead -->
+          <polygon points="72,126 42,102 36,42 54,20 90,20 108,42 102,102" fill="url(#siegeMetal)" stroke="#94a3b8" stroke-width="1.8"/>
+          <!-- Reinforced Crimson Nose Ram -->
+          <polygon points="72,130 56,104 72,96 88,104" fill="#991b1b" stroke="#f87171" stroke-width="1.3"/>
+          <!-- Armor Ribbing & Bridge -->
+          <rect x="58" y="34" width="28" height="14" rx="3" fill="#020617" stroke="#f87171" stroke-width="1.1"/>
+          <line x1="72" y1="50" x2="72" y2="96" stroke="#475569" stroke-width="2.5"/>
+          <!-- Dual Reactor Cores -->
+          <circle cx="53" cy="70" r="10.5" fill="#090d16" stroke="#f97316" stroke-width="1.6"/>
+          <circle cx="53" cy="70" r="7" fill="url(#reactorHot)"/>
+          <circle cx="91" cy="70" r="10.5" fill="#090d16" stroke="#f97316" stroke-width="1.6"/>
+          <circle cx="91" cy="70" r="7" fill="url(#reactorHot)"/>
+          <!-- Dorsal Vent Grilles -->
+          <rect x="65" y="60" width="14" height="22" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
+          <path d="M67,65 L77,65 M67,71 L77,71 M67,77 L77,77" stroke="#fb923c" stroke-width="1.5"/>
+        </svg>
+      `),
+
+      // Prismatic Gem Crystal: Multi-faceted crystalline energy gem
+      gem: toSvgImg(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+          <defs>
+            <linearGradient id="gemTopL" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="100%" stop-color="#22d3ee"/>
+            </linearGradient>
+            <linearGradient id="gemTopR" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#a5f3fc"/>
+              <stop offset="100%" stop-color="#a855f7"/>
+            </linearGradient>
+            <linearGradient id="gemBotL" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#06b6d4"/>
+              <stop offset="100%" stop-color="#3b82f6"/>
+            </linearGradient>
+            <linearGradient id="gemBotR" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ec4899"/>
+              <stop offset="100%" stop-color="#6d28d9"/>
+            </linearGradient>
+          </defs>
+          <!-- Outer Multi-Faceted Diamond Silhouette -->
+          <polygon points="32,4 54,22 46,48 32,60 18,48 10,22" fill="#0f172a" stroke="#e0f2fe" stroke-width="1.5"/>
+          <!-- Upper Facets -->
+          <polygon points="32,4 10,22 24,26" fill="url(#gemTopL)"/>
+          <polygon points="32,4 24,26 40,26" fill="#e0f2fe"/>
+          <polygon points="32,4 40,26 54,22" fill="url(#gemTopR)"/>
+          <!-- Mid Core Facets -->
+          <polygon points="10,22 24,26 18,48" fill="#0891b2"/>
+          <polygon points="24,26 40,26 32,44" fill="#67e8f9"/>
+          <polygon points="40,26 54,22 46,48" fill="#c026d3"/>
+          <!-- Lower Facets -->
+          <polygon points="24,26 32,44 18,48" fill="url(#gemBotL)"/>
+          <polygon points="40,26 46,48 32,44" fill="url(#gemBotR)"/>
+          <polygon points="18,48 32,44 32,60" fill="#1d4ed8"/>
+          <polygon points="46,48 32,60 32,44" fill="#7e22ce"/>
+          <!-- Specular Sparkle Lines -->
+          <path d="M32,4 L32,60 M10,22 L54,22 M18,48 L46,48" stroke="#ffffff" stroke-width="0.7" opacity="0.65"/>
+        </svg>
+      `)
+    };
+
+    // =========================================================================
+    // 2. WEB AUDIO SYNTHESIS ENGINE (Zero External Audio Dependencies)
+    // =========================================================================
+    const AudioEngine = (() => {
+      let ctx = null;
+      let muted = false;
+
+      function ensureCtx() {
+        if (muted) return null;
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          ctx = new AudioCtx();
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playTone(freq, endFreq, dur, type = 'sine', vol = 0.12, delay = 0) {
+        const c = ensureCtx();
+        if (!c) return;
+        const t = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        if (endFreq !== freq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
+        }
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(vol, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      }
+
+      return {
+        init() { ensureCtx(); },
+        toggleMute() {
+          muted = !muted;
+          return muted;
+        },
+        isMuted() { return muted; },
+        laser() { playTone(760, 210, 0.09, 'sawtooth', 0.055); },
+        hit() { playTone(200, 75, 0.08, 'square', 0.07); },
+        explosion() {
+          playTone(150, 34, 0.28, 'sawtooth', 0.14);
+          playTone(95, 28, 0.34, 'triangle', 0.15, 0.02);
+        },
+        gem() {
+          playTone(880, 1320, 0.08, 'sine', 0.09);
+          playTone(1320, 1760, 0.1, 'triangle', 0.07, 0.04);
+        },
+        playerDamage() {
+          playTone(170, 55, 0.25, 'sawtooth', 0.16);
+        },
+        lowEnergyBeep(energyPct) {
+          // Heightens pitch & urgency as energy drops
+          const norm = Math.max(0, Math.min(1, (50 - energyPct) / 50));
+          const freq = 520 + norm * 480;
+          playTone(freq, freq * 0.92, 0.09, 'square', 0.06 + norm * 0.05);
+        },
+        wrong() {
+          playTone(220, 150, 0.18, 'sawtooth', 0.12);
+          playTone(165, 110, 0.22, 'sawtooth', 0.12, 0.12);
+        },
+        celebrate() {
+          // Triumphant ascending chord
+          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+          notes.forEach((f, idx) => {
+            playTone(f, f * 1.01, 0.28, 'triangle', 0.11, idx * 0.065);
+          });
+        },
+        levelUp() {
+          const notes = [440, 554.37, 659.25, 880];
+          notes.forEach((f, idx) => {
+            playTone(f, f, 0.22, 'sine', 0.12, idx * 0.08);
+          });
+        }
+      };
+    })();
+
+    // =========================================================================
+    // 3. AIKEN QUESTION PARSER & SMART MASTERY STORAGE
+    // =========================================================================
+    const STORAGE_KEYS = {
+      MASTERED: 'dsa_reactor_mastered_v1',
+      HIGHEST_LVL: 'dsa_reactor_highest_lvl_v1',
+      SETTINGS: 'dsa_reactor_settings_v1'
+    };
+
+    function hashString(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return 'q_' + (h >>> 0).toString(16);
+    }
+
+    function parseAikenQuestions(raw) {
+      if (!raw || typeof raw !== 'string') return [];
+      const blocks = raw.trim().split(/\r?\n\s*\r?\n+/);
+      const parsed = [];
+
+      blocks.forEach((block) => {
+        const lines = block.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (!lines.length) return;
+
+        let stemLines = [];
+        const options = [];
+        let answerLetter = '';
+        let explanation = '';
+        let taxonomy = 1;
+        let inOptions = false;
+
+        for (const line of lines) {
+          const optMatch = line.match(/^([A-E])[\.\)]\s+(.+)$/);
+          if (optMatch) {
+            inOptions = true;
+            options.push({ key: optMatch[1], text: optMatch[2].trim() });
+            continue;
+          }
+          const ansMatch = line.match(/^ANSWER:\s*([A-E])$/i);
+          if (ansMatch) {
+            answerLetter = ansMatch[1].toUpperCase();
+            continue;
+          }
+          const expMatch = line.match(/^EXPLANATION:\s*(.+)$/i);
+          if (expMatch) {
+            explanation = expMatch[1].trim();
+            continue;
+          }
+          const taxMatch = line.match(/^TAXONOMY:\s*(\d+)/i);
+          if (taxMatch) {
+            taxonomy = Math.max(1, Math.min(3, parseInt(taxMatch[1], 10) || 1));
+            continue;
+          }
+          if (!inOptions && !answerLetter) {
+            stemLines.push(line);
+          } else if (explanation && !line.match(/^(ANSWER|TAXONOMY):/i)) {
+            explanation += ' ' + line;
+          }
+        }
+
+        const questionText = stemLines.join(' ').trim();
+        const correctOpt = options.find(o => o.key === answerLetter);
+        if (questionText && options.length >= 2 && correctOpt) {
+          parsed.push({
+            id: hashString(questionText),
+            question: questionText,
+            options,
+            correctText: correctOpt.text,
+            explanation: explanation || 'Review the core networking principle above.',
+            taxonomy
+          });
+        }
+      });
+
+      return parsed;
+    }
+
+    const QUESTION_BANK = parseAikenQuestions(typeof RAW_QUESTION_BANK !== 'undefined' ? RAW_QUESTION_BANK : '');
+
+    function loadJSON(key, fallback) {
+      try {
+        const val = localStorage.getItem(key);
+        return val ? JSON.parse(val) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveJSON(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch {}
+    }
+
+    let masteredIds = loadJSON(STORAGE_KEYS.MASTERED, []).filter(id => QUESTION_BANK.some(q => q.id === id));
+    let highestLevel = Math.max(1, parseInt(localStorage.getItem(STORAGE_KEYS.HIGHEST_LVL) || '1', 10) || 1);
+    let lecturerSettings = Object.assign({ questionSeq: 'random', optionSeq: 'random' }, loadJSON(STORAGE_KEYS.SETTINGS, {}));
+
+    // =========================================================================
+    // 4. DOM REFERENCES & TOAST / FIREWORKS FX
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const fxCanvas = document.getElementById('fx-canvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    const vignette = document.getElementById('low-energy-vignette');
+
+    const hud = document.getElementById('hud');
+    const hudLevel = document.getElementById('hud-level');
+    const hudQProgress = document.getElementById('hud-qprogress');
+    const hudScore = document.getElementById('hud-score');
+    const reactorFill = document.getElementById('reactor-fill');
+    const reactorPct = document.getElementById('reactor-pct');
+    const xpFill = document.getElementById('xp-fill');
+    const xpPct = document.getElementById('xp-pct');
+    const bottomControls = document.getElementById('bottom-controls');
+    const btnRefuel = document.getElementById('btn-refuel');
+    const btnFire = document.getElementById('btn-fire');
+    const btnMute = document.getElementById('btn-mute');
+
+    const screens = {
+      title: document.getElementById('screen-title'),
+      mcq: document.getElementById('screen-mcq'),
+      pin: document.getElementById('screen-pin'),
+      settings: document.getElementById('screen-settings'),
+      gameover: document.getElementById('screen-gameover')
+    };
+
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+    }
+
+    function showScreen(name) {
+      Object.entries(screens).forEach(([k, el]) => {
+        el.classList.toggle('active', k === name);
+      });
+    }
+
+    // Celebratory Fireworks Particles (on fxCanvas above modals)
+    let fxParticles = [];
+    function spawnFireworks() {
+      const colors = ['#00f0ff', '#10b981', '#fde047', '#c084fc', '#f472b6', '#ffffff'];
+      for (let b = 0; b < 4; b++) {
+        const cx = fxCanvas.width * (0.2 + Math.random() * 0.6);
+        const cy = fxCanvas.height * (0.2 + Math.random() * 0.45);
+        for (let i = 0; i < 28; i++) {
+          const ang = (Math.PI * 2 * i) / 28 + Math.random() * 0.25;
+          const spd = 2.2 + Math.random() * 5.2;
+          fxParticles.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 1,
+            decay: 0.014 + Math.random() * 0.015,
+            size: 2.5 + Math.random() * 3.5,
+            color: colors[Math.floor(Math.random() * colors.length)]
+          });
+        }
+      }
+    }
+
+    function updateAndDrawFX() {
+      if (fxParticles.length === 0) {
+        fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+        return;
+      }
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      for (let i = fxParticles.length - 1; i >= 0; i--) {
+        const p = fxParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.08;
+        p.vx *= 0.985;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          fxParticles.splice(i, 1);
+          continue;
+        }
+        fxCtx.globalAlpha = p.life;
+        fxCtx.fillStyle = p.color;
+        fxCtx.beginPath();
+        fxCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+      fxCtx.globalAlpha = 1;
+    }
+
+    // =========================================================================
+    // 5. GAME STATE & ENGINE
+    // =========================================================================
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    let entityScale = 1;
+
+    function resizeCanvases() {
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      fxCanvas.width = viewW;
+      fxCanvas.height = viewH;
+      entityScale = Math.max(0.72, Math.min(1.12, viewW / 540));
+
+      if (game.player) {
+        game.player.x = Math.max(30, Math.min(viewW - 30, game.player.x));
+        game.player.y = Math.max(85, Math.min(viewH - 45, game.player.y));
+      }
+    }
+
+    const game = {
+      mode: 'title', // 'title' | 'playing' | 'mcq' | 'gameover'
+      level: 1,
+      score: 0,
+      energy: 100,
+      xp: 0,
+      levelQDone: 0,
+      levelQTarget: 5,
+      totalAnswered: 0,
+      totalCorrect: 0,
+      missedQuestions: [],
+      recentAskedIds: [],
+      overchargeTimer: 0,
+      levelBannerText: '',
+      levelBannerTimer: 0,
+      screenShake: 0,
+      lowBeepAccum: 0,
+      spawnTimer: 0.7,
+      lastTime: 0,
+      player: null,
+      bullets: [],
+      enemyBullets: [],
+      enemies: [],
+      gems: [],
+      particles: [],
+      popups: [],
+      stars: []
+    };
+
+    function initStars() {
+      game.stars = [];
+      for (let i = 0; i < 95; i++) {
+        const layer = i % 3;
+        game.stars.push({
+          x: Math.random() * viewW,
+          y: Math.random() * viewH,
+          size: layer === 0 ? 1 : layer === 1 ? 1.7 : 2.5,
+          speed: layer === 0 ? 28 : layer === 1 ? 65 : 130,
+          alpha: 0.3 + Math.random() * 0.65,
+          tint: layer === 2 && Math.random() > 0.6 ? '#67e8f9' : '#e2e8f0'
+        });
+      }
+    }
+
+    function getLevelQuestionTarget(lvl) {
+      if (lvl <= 2) return 5;
+      if (lvl <= 4) return 6;
+      return 7;
+    }
+
+    function resetGameSession(startLvl) {
+      game.level = startLvl;
+      game.score = 0;
+      game.energy = 100;
+      game.xp = 0;
+      game.levelQDone = 0;
+      game.levelQTarget = getLevelQuestionTarget(startLvl);
+      game.totalAnswered = 0;
+      game.totalCorrect = 0;
+      game.missedQuestions = [];
+      game.recentAskedIds = [];
+      game.overchargeTimer = 0;
+      game.levelBannerText = `SECTOR ${startLvl} ENGAGED`;
+      game.levelBannerTimer = 2.4;
+      game.screenShake = 0;
+      game.lowBeepAccum = 0;
+      game.spawnTimer = 0.6;
+      game.bullets = [];
+      game.enemyBullets = [];
+      game.enemies = [];
+      game.gems = [];
+      game.particles = [];
+      game.popups = [];
+      game.player = {
+        x: viewW * 0.5,
+        y: viewH - Math.max(120, viewH * 0.18),
+        vx: 0,
+        vy: 0,
+        bank: 0,
+        radius: 22 * entityScale,
+        fireCooldown: 0,
+        invulnTimer: 1.2
+      };
+    }
+
+    function startMission(startLvl) {
+      if (QUESTION_BANK.length === 0) {
+        showToast('Error: questionbank.js failed to load!');
+        return;
+      }
+      AudioEngine.init();
+      resetGameSession(startLvl);
+      game.mode = 'playing';
+      showScreen(null);
+      hud.classList.add('active');
+      bottomControls.classList.add('active');
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 6. INPUT HANDLING (Keyboard, Mouse, Mobile Touch-Drag & Buttons)
+    // =========================================================================
+    const keys = {};
+    let mouseDown = false;
+    let touchFireActive = false;
+    let dragTouchId = null;
+    let lastTouchX = 0;
+    let lastTouchY = 0;
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (game.mode === 'playing') {
+        if (e.code === 'Space') e.preventDefault();
+        if ((e.code === 'KeyE' || e.code === 'KeyR') && game.xp >= 50) {
+          triggerMCQTerminal();
+        }
+      } else if (game.mode === 'mcq') {
+        const keyMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, KeyA: 0, KeyB: 1, KeyC: 2, KeyD: 3 };
+        if (e.code in keyMap) {
+          const btns = document.querySelectorAll('#mcq-options-list .option-btn');
+          const idx = keyMap[e.code];
+          if (btns[idx] && !btns[idx].disabled) btns[idx].click();
+        } else if ((e.code === 'Enter' || e.code === 'Space') && document.getElementById('mcq-continue-wrap').classList.contains('show')) {
+          e.preventDefault();
+          document.getElementById('btn-mcq-resume').click();
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && game.mode === 'playing') {
+        AudioEngine.init();
+        mouseDown = true;
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      mouseDown = false;
+    });
+
+    // Touch-drag steering on playfield canvas
+    canvas.addEventListener('touchstart', (e) => {
+      if (game.mode !== 'playing') return;
+      AudioEngine.init();
+      e.preventDefault();
+      if (dragTouchId === null && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        dragTouchId = t.identifier;
+        lastTouchX = t.clientX;
+        lastTouchY = t.clientY;
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (game.mode !== 'playing' || dragTouchId === null) return;
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === dragTouchId) {
+          const dx = t.clientX - lastTouchX;
+          const dy = t.clientY - lastTouchY;
+          lastTouchX = t.clientX;
+          lastTouchY = t.clientY;
+          game.player.x += dx * 1.18;
+          game.player.y += dy * 1.18;
+          game.player.bank = Math.max(-1, Math.min(1, dx * 0.14));
+          break;
+        }
+      }
+    }, { passive: false });
+
+    function endDragTouch(e) {
+      for (const t of e.changedTouches) {
+        if (t.identifier === dragTouchId) {
+          dragTouchId = null;
+          break;
+        }
+      }
+    }
+    canvas.addEventListener('touchend', endDragTouch);
+    canvas.addEventListener('touchcancel', endDragTouch);
+
+    // Touch / Click Fire Button
+    const setFiring = (state) => {
+      touchFireActive = state;
+      btnFire.classList.toggle('firing', state);
+    };
+    btnFire.addEventListener('touchstart', (e) => { e.preventDefault(); AudioEngine.init(); setFiring(true); }, { passive: false });
+    btnFire.addEventListener('touchend', (e) => { e.preventDefault(); setFiring(false); }, { passive: false });
+    btnFire.addEventListener('touchcancel', () => setFiring(false));
+    btnFire.addEventListener('mousedown', (e) => { e.preventDefault(); AudioEngine.init(); setFiring(true); });
+    window.addEventListener('mouseup', () => setFiring(false));
+
+    // Manual Refuel Button (at 50%+ XP)
+    btnRefuel.addEventListener('click', () => {
+      if (game.mode === 'playing' && game.xp >= 50) {
+        triggerMCQTerminal();
+      }
+    });
+
+    // =========================================================================
+    // 7. ENEMY SPAWNING, COMBAT & PARTICLES
+    // =========================================================================
+    function spawnExplosion(x, y, color, count = 18) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * 210;
+        game.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 1,
+          decay: 1.5 + Math.random() * 1.4,
+          size: 2 + Math.random() * 3.5,
+          color
+        });
+      }
+      // Expanding shockwave ring
+      game.particles.push({
+        x, y,
+        vx: 0, vy: 0,
+        ring: true,
+        radius: 6,
+        maxRadius: 34 + count,
+        life: 1,
+        decay: 2.8,
+        color
+      });
+    }
+
+    function addPopup(x, y, text, color = '#67e8f9') {
+      game.popups.push({ x, y, text, color, life: 1.1 });
+    }
+
+    function spawnEnemy() {
+      const roll = Math.random();
+      let type = 'glitchBug';
+      if (game.level >= 2 && roll > 0.78) {
+        type = 'firewallBreacher';
+      } else if (roll > 0.45) {
+        type = 'malwareDrone';
+      }
+
+      const margin = 44 * entityScale;
+      const x = margin + Math.random() * Math.max(40, viewW - margin * 2);
+      const lvlSpeedScale = 1 + (game.level - 1) * 0.085;
+
+      if (type === 'glitchBug') {
+        game.enemies.push({
+          type,
+          x,
+          y: -40,
+          w: 48 * entityScale,
+          h: 48 * entityScale,
+          radius: 20 * entityScale,
+          hp: 1 + Math.floor(game.level / 5),
+          maxHp: 1 + Math.floor(game.level / 5),
+          vy: (125 + Math.random() * 55) * lvlSpeedScale,
+          phase: Math.random() * Math.PI * 2,
+          amp: 48 + Math.random() * 40,
+          shootTimer: 1.3 + Math.random() * 1.4,
+          scoreVal: 100,
+          gemCount: 1,
+          hitFlash: 0,
+          color: '#c084fc'
+        });
+      } else if (type === 'malwareDrone') {
+        const hp = 2 + Math.floor(game.level / 3);
+        game.enemies.push({
+          type,
+          x,
+          y: -48,
+          w: 56 * entityScale,
+          h: 56 * entityScale,
+          radius: 23 * entityScale,
+          hp,
+          maxHp: hp,
+          vy: (88 + Math.random() * 32) * lvlSpeedScale,
+          phase: Math.random() * Math.PI * 2,
+          shootTimer: 1.1 + Math.random() * 1.2,
+          scoreVal: 180,
+          gemCount: 2,
+          hitFlash: 0,
+          color: '#4ade80'
+        });
+      } else {
+        const hp = 5 + Math.floor(game.level * 0.7);
+        game.enemies.push({
+          type,
+          x,
+          y: -62,
+          w: 76 * entityScale,
+          h: 76 * entityScale,
+          radius: 32 * entityScale,
+          hp,
+          maxHp: hp,
+          vy: (54 + Math.random() * 18) * lvlSpeedScale,
+          phase: 0,
+          shootTimer: 1.4,
+          scoreVal: 350,
+          gemCount: 3,
+          hitFlash: 0,
+          shieldAngle: 0,
+          color: '#fb923c'
+        });
+      }
+    }
+
+    function firePlayerWeapon() {
+      const p = game.player;
+      const spread = game.overchargeTimer > 0;
+      AudioEngine.laser();
+      game.bullets.push({ x: p.x - 13 * entityScale, y: p.y - 20 * entityScale, vx: 0, vy: -640, color: '#00f0ff' });
+      game.bullets.push({ x: p.x + 13 * entityScale, y: p.y - 20 * entityScale, vx: 0, vy: -640, color: '#00f0ff' });
+      if (spread) {
+        game.bullets.push({ x: p.x - 16 * entityScale, y: p.y - 14 * entityScale, vx: -135, vy: -610, color: '#fde047' });
+        game.bullets.push({ x: p.x + 16 * entityScale, y: p.y - 14 * entityScale, vx: 135, vy: -610, color: '#fde047' });
+      }
+    }
+
+    function damagePlayer(amount) {
+      const p = game.player;
+      if (p.invulnTimer > 0) return;
+      p.invulnTimer = 1.05;
+      game.energy = Math.max(0, game.energy - amount);
+      game.screenShake = 0.35;
+      AudioEngine.playerDamage();
+      spawnExplosion(p.x, p.y, '#ef4444', 20);
+      addPopup(p.x, p.y - 28, `-${amount}% CORE`, '#fca5a5');
+    }
+
+    // =========================================================================
+    // 8. MCQ TERMINAL, TAXONOMY SELECTION, 2-STRIKE RETRY & MASTERY
+    // =========================================================================
+    function getPreferredTaxonomies(level) {
+      if (level <= 2) return [1, 2, 3];
+      if (level === 3) return [1, 2, 3];
+      if (level <= 5) return [2, 1, 3];
+      if (level <= 7) return [2, 3, 1];
+      return [3, 2, 1];
+    }
+
+    function pickNextQuestion() {
+      if (QUESTION_BANK.length === 0) return null;
+
+      let unmastered = QUESTION_BANK.filter(q => !masteredIds.includes(q.id));
+      if (unmastered.length === 0) {
+        masteredIds = [];
+        saveJSON(STORAGE_KEYS.MASTERED, masteredIds);
+        showToast('🏆 100% Bank Mastered! Mastery Memory auto-reset!');
+        unmastered = [...QUESTION_BANK];
+      }
+
+      // Avoid immediate back-to-back repeat of recently missed question if alternatives exist
+      let pool = unmastered.filter(q => !game.recentAskedIds.includes(q.id));
+      if (pool.length === 0) pool = unmastered;
+
+      const taxPriority = getPreferredTaxonomies(game.level);
+      let candidateList = [];
+      for (const tax of taxPriority) {
+        // For level 1-3, strongly favor Tax 1 first; level 2-3 can occasionally pull Tax 2
+        const matching = pool.filter(q => q.taxonomy === tax);
+        if (matching.length > 0) {
+          if (game.level <= 3 && tax === 1) {
+            candidateList = matching;
+            break;
+          }
+          if (game.level === 3 && tax === 1 && Math.random() < 0.35) {
+            const t2 = pool.filter(q => q.taxonomy === 2);
+            if (t2.length > 0) { candidateList = t2; break; }
+          }
+          candidateList = matching;
+          break;
+        }
+      }
+
+      if (candidateList.length === 0) candidateList = pool;
+
+      let chosen;
+      if (lecturerSettings.questionSeq === 'fixed') {
+        chosen = candidateList[0];
+      } else {
+        chosen = candidateList[Math.floor(Math.random() * candidateList.length)];
+      }
+
+      game.recentAskedIds.push(chosen.id);
+      if (game.recentAskedIds.length > 3) game.recentAskedIds.shift();
+      return chosen;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    let currentMCQ = null;
+    let currentStrikes = 0;
+
+    function triggerMCQTerminal() {
+      const q = pickNextQuestion();
+      if (!q) return;
+
+      game.mode = 'mcq';
+      mouseDown = false;
+      setFiring(false);
+      vignette.style.opacity = '0';
+
+      currentMCQ = q;
+      currentStrikes = 0;
+
+      const refuelBonus = q.taxonomy === 1 ? 35 : q.taxonomy === 2 ? 65 : 100;
+      const taxBadge = document.getElementById('mcq-tax-badge');
+      taxBadge.className = `tax-badge tax-${q.taxonomy}`;
+      taxBadge.textContent = `TAXONOMY LVL ${q.taxonomy} • REFUEL +${refuelBonus}%`;
+
+      document.getElementById('mcq-sector-badge').textContent = `SECTOR ${game.level} • Q ${game.levelQDone + 1}/${game.levelQTarget}`;
+      document.getElementById('mcq-question-text').textContent = q.question;
+
+      const feedbackEl = document.getElementById('mcq-feedback');
+      feedbackEl.className = 'mcq-feedback';
+      feedbackEl.innerHTML = '';
+
+      const continueWrap = document.getElementById('mcq-continue-wrap');
+      continueWrap.classList.remove('show');
+
+      const optionsContainer = document.getElementById('mcq-options-list');
+      optionsContainer.innerHTML = '';
+
+      const preparedOptions = lecturerSettings.optionSeq === 'random'
+        ? shuffleArray(q.options)
+        : [...q.options];
+
+      const letters = ['A', 'B', 'C', 'D', 'E'];
+      preparedOptions.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.dataset.isCorrect = (opt.text === q.correctText) ? '1' : '0';
+        btn.dataset.text = opt.text;
+        btn.innerHTML = `<span class="option-key">${letters[idx]}</span><span>${escapeHtml(opt.text)}</span>`;
+        btn.addEventListener('click', () => handleOptionClick(btn, refuelBonus));
+        optionsContainer.appendChild(btn);
+      });
+
+      showScreen('mcq');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function handleOptionClick(btn, refuelBonus) {
+      if (btn.disabled) return;
+      const isCorrect = btn.dataset.isCorrect === '1';
+      const feedbackEl = document.getElementById('mcq-feedback');
+      const allBtns = Array.from(document.querySelectorAll('#mcq-options-list .option-btn'));
+
+      if (isCorrect) {
+        allBtns.forEach(b => b.disabled = true);
+        btn.classList.add('correct');
+
+        game.totalAnswered++;
+        game.totalCorrect++;
+        game.levelQDone++;
+        game.xp = 0;
+
+        const prevEnergy = game.energy;
+        game.energy = Math.min(100, game.energy + refuelBonus);
+        const gained = Math.round(game.energy - prevEnergy);
+        game.score += 250 * currentMCQ.taxonomy;
+        if (currentMCQ.taxonomy >= 2) {
+          game.overchargeTimer = 7.5; // Reward spread lasers!
+        }
+
+        // Mark mastered
+        if (!masteredIds.includes(currentMCQ.id)) {
+          masteredIds.push(currentMCQ.id);
+          saveJSON(STORAGE_KEYS.MASTERED, masteredIds);
+        }
+
+        if (masteredIds.length >= QUESTION_BANK.length && QUESTION_BANK.length > 0) {
+          masteredIds = [];
+          saveJSON(STORAGE_KEYS.MASTERED, masteredIds);
+          showToast('🏆 100% Bank Mastered! Mastery Memory auto-reset!');
+        }
+
+        AudioEngine.celebrate();
+        spawnFireworks();
+
+        feedbackEl.className = 'mcq-feedback show success';
+        feedbackEl.innerHTML = `<strong>✅ REACTOR REFUELLED (+${refuelBonus}% Core / +${gained}% Net)!</strong><br/>${escapeHtml(currentMCQ.explanation)}`;
+        document.getElementById('mcq-continue-wrap').classList.add('show');
+        updateTitleMasteryUI();
+      } else {
+        currentStrikes++;
+        btn.disabled = true;
+        btn.classList.add('wrong');
+        AudioEngine.wrong();
+
+        if (currentStrikes === 1) {
+          feedbackEl.className = 'mcq-feedback show retry';
+          feedbackEl.innerHTML = `<strong>⚠ SHIELD BREACH! 1 RETRY REMAINING.</strong><br/>Analyze the question carefully and select another option.`;
+        } else {
+          allBtns.forEach(b => {
+            b.disabled = true;
+            if (b.dataset.isCorrect === '1') b.classList.add('correct');
+          });
+          game.totalAnswered++;
+          game.levelQDone++;
+          game.xp = 0;
+
+          game.missedQuestions.push({
+            question: currentMCQ.question,
+            yourAnswer: btn.dataset.text,
+            correctAnswer: currentMCQ.correctText,
+            explanation: currentMCQ.explanation
+          });
+
+          feedbackEl.className = 'mcq-feedback show fail';
+          feedbackEl.innerHTML = `<strong>❌ REFUEL FAILED (+0% Energy).</strong><br/><strong>Correct Answer:</strong> ${escapeHtml(currentMCQ.correctText)}<br/><strong>EXPLANATION:</strong> ${escapeHtml(currentMCQ.explanation)}`;
+          document.getElementById('mcq-continue-wrap').classList.add('show');
+        }
+      }
+    }
+
+    document.getElementById('btn-mcq-resume').addEventListener('click', () => {
+      if (game.mode !== 'mcq') return;
+      showScreen(null);
+      game.mode = 'playing';
+      game.player.invulnTimer = 1.1;
+
+      // Check Sector / Level Up
+      if (game.levelQDone >= game.levelQTarget) {
+        game.level++;
+        game.levelQDone = 0;
+        game.levelQTarget = getLevelQuestionTarget(game.level);
+        game.levelBannerText = `SECTOR ${game.level - 1} CLEARED! SECTOR ${game.level} ENGAGED`;
+        game.levelBannerTimer = 2.8;
+        AudioEngine.levelUp();
+
+        if (game.level > highestLevel) {
+          highestLevel = game.level;
+          try { localStorage.setItem(STORAGE_KEYS.HIGHEST_LVL, String(highestLevel)); } catch {}
+        }
+      }
+      updateHUD();
+    });
+
+    // =========================================================================
+    // 9. MAIN LOOP: UPDATE & RENDER
+    // =========================================================================
+    function updateHUD() {
+      hudLevel.textContent = `SECTOR ${game.level}`;
+      hudQProgress.textContent = `Q ${game.levelQDone} / ${game.levelQTarget}`;
+      hudScore.textContent = `SCORE ${game.score.toLocaleString()}`;
+
+      const e = Math.max(0, Math.min(100, game.energy));
+      reactorPct.textContent = `${Math.ceil(e)}%`;
+      reactorFill.style.width = `${e}%`;
+      reactorFill.classList.toggle('critical', e < 30);
+      reactorFill.classList.toggle('warning', e >= 30 && e < 50);
+
+      const x = Math.max(0, Math.min(100, game.xp));
+      xpPct.textContent = `${Math.floor(x)}%`;
+      xpFill.style.width = `${x}%`;
+
+      const ready = x >= 50;
+      btnRefuel.classList.toggle('ready', ready);
+      btnRefuel.textContent = ready ? `⚡ REFUEL NOW (${Math.floor(x)}% XP)` : `⚡ REFUEL (50%+ XP)`;
+    }
+
+    function triggerGameOver() {
+      game.mode = 'gameover';
+      mouseDown = false;
+      setFiring(false);
+      vignette.style.opacity = '0';
+      hud.classList.remove('active');
+      bottomControls.classList.remove('active');
+      AudioEngine.explosion();
+
+      document.getElementById('sum-score').textContent = game.score.toLocaleString();
+      document.getElementById('sum-level').textContent = game.level;
+      const acc = game.totalAnswered > 0 ? Math.round((game.totalCorrect / game.totalAnswered) * 100) : 0;
+      document.getElementById('sum-accuracy').textContent = `${acc}%`;
+      document.getElementById('sum-answered').textContent = `${game.totalCorrect} / ${game.totalAnswered}`;
+
+      const missedDetails = document.getElementById('missed-details');
+      const missedList = document.getElementById('missed-list');
+      missedList.innerHTML = '';
+
+      if (game.missedQuestions.length > 0) {
+        missedDetails.style.display = 'block';
+        missedDetails.open = false;
+        document.getElementById('missed-summary-label').textContent = `📋 Review Missed Questions (${game.missedQuestions.length})`;
+        game.missedQuestions.forEach((m, i) => {
+          const item = document.createElement('div');
+          item.className = 'missed-item';
+          item.innerHTML = `
+            <div class="q-stem">${i + 1}. ${escapeHtml(m.question)}</div>
+            <div class="q-ans">✓ Correct: ${escapeHtml(m.correctAnswer)}</div>
+            <div class="q-exp">${escapeHtml(m.explanation)}</div>
+          `;
+          missedList.appendChild(item);
+        });
+      } else {
+        missedDetails.style.display = 'none';
+      }
+
+      updateTitleMasteryUI();
+      showScreen('gameover');
+    }
+
+    function updatePlaying(dt) {
+      const p = game.player;
+
+      // Starfield parallax
+      for (const s of game.stars) {
+        s.y += s.speed * dt * (game.levelBannerTimer > 0 ? 2.4 : 1);
+        if (s.y > viewH) {
+          s.y = -4;
+          s.x = Math.random() * viewW;
+        }
+      }
+
+      // Reactor Energy Continuous Drain
+      const drainRate = 1.45 + (game.level - 1) * 0.16;
+      game.energy = Math.max(0, game.energy - drainRate * dt);
+
+      // Low Energy (<50%) Pulsing Red Border & Accelerating Warning Beeps
+      if (game.energy < 50 && game.energy > 0) {
+        const urgency = (50 - game.energy) / 50; // 0 to 1
+        const pulseFreq = 3 + urgency * 9;
+        const pulse = 0.45 + 0.55 * Math.sin(performance.now() * 0.001 * pulseFreq * Math.PI);
+        vignette.style.opacity = (0.3 + urgency * 0.65) * pulse;
+
+        const beepInterval = Math.max(0.22, 0.95 - urgency * 0.72);
+        game.lowBeepAccum += dt;
+        if (game.lowBeepAccum >= beepInterval) {
+          game.lowBeepAccum = 0;
+          AudioEngine.lowEnergyBeep(game.energy);
+        }
+      } else {
+        vignette.style.opacity = '0';
+        game.lowBeepAccum = 0;
+      }
+
+      if (game.energy <= 0) {
+        triggerGameOver();
+        return;
+      }
+
+      // Keyboard movement
+      let moveX = 0;
+      let moveY = 0;
+      if (keys['ArrowLeft'] || keys['KeyA']) moveX -= 1;
+      if (keys['ArrowRight'] || keys['KeyD']) moveX += 1;
+      if (keys['ArrowUp'] || keys['KeyW']) moveY -= 1;
+      if (keys['ArrowDown'] || keys['KeyS']) moveY += 1;
+
+      if (moveX !== 0 && moveY !== 0) {
+        moveX *= 0.7071;
+        moveY *= 0.7071;
+      }
+
+      const speed = 350;
+      p.x += moveX * speed * dt;
+      p.y += moveY * speed * dt;
+
+      if (moveX !== 0) {
+        p.bank += (moveX - p.bank) * Math.min(1, dt * 12);
+      } else if (dragTouchId === null) {
+        p.bank *= Math.pow(0.05, dt);
+      }
+
+      p.x = Math.max(28, Math.min(viewW - 28, p.x));
+      p.y = Math.max(92, Math.min(viewH - 42, p.y));
+
+      if (p.invulnTimer > 0) p.invulnTimer -= dt;
+      if (game.overchargeTimer > 0) game.overchargeTimer -= dt;
+      if (game.levelBannerTimer > 0) game.levelBannerTimer -= dt;
+      if (game.screenShake > 0) game.screenShake = Math.max(0, game.screenShake - dt);
+
+      // Firing
+      p.fireCooldown -= dt;
+      const wantsFire = keys['Space'] || mouseDown || touchFireActive;
+      if (wantsFire && p.fireCooldown <= 0) {
+        firePlayerWeapon();
+        p.fireCooldown = game.overchargeTimer > 0 ? 0.13 : 0.17;
+      }
+
+      // Enemy Spawning
+      game.spawnTimer -= dt;
+      if (game.spawnTimer <= 0) {
+        spawnEnemy();
+        const baseInterval = Math.max(0.45, 1.35 - (game.level - 1) * 0.085);
+        game.spawnTimer = baseInterval * (0.75 + Math.random() * 0.5);
+      }
+
+      // Update Player Bullets
+      for (let i = game.bullets.length - 1; i >= 0; i--) {
+        const b = game.bullets[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (b.y < -20 || b.x < -20 || b.x > viewW + 20) {
+          game.bullets.splice(i, 1);
+        }
+      }
+
+      // Update Enemy Bullets
+      for (let i = game.enemyBullets.length - 1; i >= 0; i--) {
+        const eb = game.enemyBullets[i];
+        eb.x += eb.vx * dt;
+        eb.y += eb.vy * dt;
+        if (eb.y > viewH + 25 || eb.x < -25 || eb.x > viewW + 25) {
+          game.enemyBullets.splice(i, 1);
+          continue;
+        }
+        const dx = eb.x - p.x;
+        const dy = eb.y - p.y;
+        if (dx * dx + dy * dy < (p.radius + 6) * (p.radius + 6)) {
+          game.enemyBullets.splice(i, 1);
+          damagePlayer(12);
+        }
+      }
+
+      // Update Enemies
+      for (let i = game.enemies.length - 1; i >= 0; i--) {
+        const en = game.enemies[i];
+        en.y += en.vy * dt;
+        if (en.hitFlash > 0) en.hitFlash -= dt;
+
+        if (en.type === 'glitchBug') {
+          en.phase += dt * 3.4;
+          en.x += Math.cos(en.phase) * en.amp * dt;
+        } else if (en.type === 'malwareDrone') {
+          const track = Math.sign(p.x - en.x) * 42;
+          en.x += track * dt;
+        } else if (en.type === 'firewallBreacher') {
+          en.shieldAngle += dt * 1.4;
+        }
+
+        en.x = Math.max(28, Math.min(viewW - 28, en.x));
+
+        // Enemy Shooting
+        en.shootTimer -= dt;
+        if (en.shootTimer <= 0 && en.y > 40 && en.y < viewH * 0.65) {
+          if (en.type === 'glitchBug' && game.level >= 2) {
+            game.enemyBullets.push({ x: en.x, y: en.y + 18, vx: 0, vy: 250 + game.level * 12, color: '#e879f9' });
+            en.shootTimer = 2.1;
+          } else if (en.type === 'malwareDrone') {
+            const ang = Math.atan2(p.y - en.y, p.x - en.x);
+            const spd = 250 + game.level * 14;
+            game.enemyBullets.push({ x: en.x, y: en.y + 18, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, color: '#4ade80' });
+            en.shootTimer = 1.9;
+          } else if (en.type === 'firewallBreacher') {
+            [-0.28, 0, 0.28].forEach(offset => {
+              const ang = Math.PI / 2 + offset;
+              game.enemyBullets.push({ x: en.x, y: en.y + 24, vx: Math.cos(ang) * 240, vy: Math.sin(ang) * 240, color: '#fb923c' });
+            });
+            en.shootTimer = 2.0;
+          } else {
+            en.shootTimer = 2.2;
+          }
+        }
+
+        if (en.y > viewH + 70) {
+          game.enemies.splice(i, 1);
+          continue;
+        }
+
+        // Player-Enemy Collision
+        const cdx = en.x - p.x;
+        const cdy = en.y - p.y;
+        const minDist = en.radius + p.radius;
+        if (cdx * cdx + cdy * cdy < minDist * minDist) {
+          damagePlayer(16);
+          spawnExplosion(en.x, en.y, en.color, 16);
+          game.enemies.splice(i, 1);
+          continue;
+        }
+
+        // Bullet-Enemy Collisions
+        let destroyed = false;
+        for (let j = game.bullets.length - 1; j >= 0; j--) {
+          const b = game.bullets[j];
+          const bdx = b.x - en.x;
+          const bdy = b.y - en.y;
+          if (bdx * bdx + bdy * bdy < (en.radius + 6) * (en.radius + 6)) {
+            game.bullets.splice(j, 1);
+            en.hp--;
+            en.hitFlash = 0.08;
+            if (en.hp <= 0) {
+              destroyed = true;
+              game.score += en.scoreVal;
+              AudioEngine.explosion();
+              spawnExplosion(en.x, en.y, en.color, en.type === 'firewallBreacher' ? 28 : 16);
+              addPopup(en.x, en.y - 12, `+${en.scoreVal}`, '#fde047');
+
+              for (let g = 0; g < en.gemCount; g++) {
+                game.gems.push({
+                  x: en.x + (Math.random() - 0.5) * 26,
+                  y: en.y + (Math.random() - 0.5) * 18,
+                  vx: (Math.random() - 0.5) * 65,
+                  vy: 55 + Math.random() * 45,
+                  rot: Math.random() * Math.PI * 2,
+                  size: 28 * entityScale
+                });
+              }
+              game.enemies.splice(i, 1);
+              break;
+            } else {
+              AudioEngine.hit();
+            }
+          }
+        }
+        if (destroyed) continue;
+      }
+
+      // Update Prismatic Gems
+      for (let i = game.gems.length - 1; i >= 0; i--) {
+        const g = game.gems[i];
+        g.rot += dt * 2.4;
+        const dx = p.x - g.x;
+        const dy = p.y - g.y;
+        const dist = Math.hypot(dx, dy);
+
+        // Magnetic pull within radius
+        if (dist < 145 * entityScale && dist > 1) {
+          const pull = 390 * dt;
+          g.x += (dx / dist) * pull;
+          g.y += (dy / dist) * pull;
+        } else {
+          g.x += g.vx * dt;
+          g.y += g.vy * dt;
+          g.vx *= 0.96;
+        }
+
+        if (dist < p.radius + 16) {
+          game.gems.splice(i, 1);
+          game.xp = Math.min(100, game.xp + 20);
+          game.score += 50;
+          AudioEngine.gem();
+          addPopup(p.x, p.y - 26, '+20% XP', '#e879f9');
+
+          if (game.xp >= 100) {
+            updateHUD();
+            triggerMCQTerminal();
+            return;
+          }
+        } else if (g.y > viewH + 40) {
+          game.gems.splice(i, 1);
+        }
+      }
+
+      // Update Particles & Popups
+      for (let i = game.particles.length - 1; i >= 0; i--) {
+        const pt = game.particles[i];
+        pt.life -= pt.decay * dt;
+        if (pt.life <= 0) {
+          game.particles.splice(i, 1);
+          continue;
+        }
+        if (pt.ring) {
+          pt.radius += (pt.maxRadius - pt.radius) * Math.min(1, dt * 8);
+        } else {
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= 0.96;
+          pt.vy *= 0.96;
+        }
+      }
+
+      for (let i = game.popups.length - 1; i >= 0; i--) {
+        const pop = game.popups[i];
+        pop.y -= 36 * dt;
+        pop.life -= dt;
+        if (pop.life <= 0) game.popups.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function drawHexShield(cx, cy, radius, angle) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.14)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i;
+        const px = Math.cos(a) * radius;
+        const py = Math.sin(a) * radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner hex lattice arc
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i + 0.15;
+        const px = Math.cos(a) * (radius * 0.78);
+        const py = Math.sin(a) * (radius * 0.78);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function renderGame() {
+      ctx.clearRect(0, 0, viewW, viewH);
+
+      ctx.save();
+      if (game.screenShake > 0) {
+        const mag = game.screenShake * 18;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+
+      // Nebula backdrop glow
+      const neb = ctx.createRadialGradient(viewW * 0.5, viewH * 0.25, 20, viewW * 0.5, viewH * 0.35, Math.max(viewW, viewH) * 0.75);
+      neb.addColorStop(0, 'rgba(30, 58, 138, 0.22)');
+      neb.addColorStop(0.5, 'rgba(88, 28, 135, 0.12)');
+      neb.addColorStop(1, 'rgba(4, 7, 18, 0)');
+      ctx.fillStyle = neb;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // Stars
+      for (const s of game.stars) {
+        ctx.globalAlpha = s.alpha;
+        ctx.fillStyle = s.tint;
+        ctx.fillRect(s.x, s.y, s.size, s.size * (game.levelBannerTimer > 0 ? 5 : 1));
+      }
+      ctx.globalAlpha = 1;
+
+      if (game.mode === 'title') {
+        ctx.restore();
+        return;
+      }
+
+      // Prismatic Gems
+      for (const g of game.gems) {
+        ctx.save();
+        ctx.translate(g.x, g.y);
+        ctx.rotate(Math.sin(g.rot) * 0.28);
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 14;
+        if (SPRITES.gem.complete) {
+          ctx.drawImage(SPRITES.gem, -g.size / 2, -g.size / 2, g.size, g.size);
+        }
+        ctx.restore();
+      }
+
+      // Player Bullets
+      for (const b of game.bullets) {
+        ctx.save();
+        ctx.strokeStyle = b.color;
+        ctx.shadowColor = b.color;
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - b.vx * 0.02, b.y + 15);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Enemy Bullets
+      for (const eb of game.enemyBullets) {
+        ctx.save();
+        ctx.fillStyle = eb.color;
+        ctx.shadowColor = eb.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(eb.x, eb.y, 4.5 * entityScale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Enemies
+      for (const en of game.enemies) {
+        ctx.save();
+        if (en.hitFlash > 0) {
+          ctx.filter = 'brightness(2.4) saturate(1.4)';
+        }
+        const sprite = SPRITES[en.type];
+        if (sprite && sprite.complete) {
+          ctx.drawImage(sprite, en.x - en.w / 2, en.y - en.h / 2, en.w, en.h);
+        }
+        ctx.restore();
+
+        // Firewall Breacher Hexagonal Energy Shield Bubble
+        if (en.type === 'firewallBreacher' && en.hp > Math.ceil(en.maxHp * 0.35)) {
+          drawHexShield(en.x, en.y, en.w * 0.58, en.shieldAngle);
+        }
+      }
+
+      // Player Starfighter + Pulsing Afterburners
+      const p = game.player;
+      if (p && (p.invulnTimer <= 0 || Math.floor(p.invulnTimer * 16) % 2 === 0)) {
+        const shipW = 68 * entityScale;
+        const shipH = 68 * entityScale;
+        const pulse = 0.8 + 0.35 * Math.sin(performance.now() * 0.032);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.bank * 0.16);
+        ctx.scale(1 - Math.abs(p.bank) * 0.14, 1);
+
+        // Twin Pulsing Afterburner Flames
+        [-7.5 * entityScale, 7.5 * entityScale].forEach(ox => {
+          const flameLen = (18 + 10 * pulse) * entityScale;
+          const grad = ctx.createLinearGradient(ox, shipH * 0.32, ox, shipH * 0.32 + flameLen);
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.35, '#00f0ff');
+          grad.addColorStop(0.8, '#3b82f6');
+          grad.addColorStop(1, 'rgba(59, 130, 246, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(ox - 4 * entityScale, shipH * 0.3);
+          ctx.lineTo(ox + 4 * entityScale, shipH * 0.3);
+          ctx.lineTo(ox, shipH * 0.32 + flameLen);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        // Overcharge Aura
+        if (game.overchargeTimer > 0) {
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, shipW * 0.56, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        if (SPRITES.player.complete) {
+          ctx.drawImage(SPRITES.player, -shipW / 2, -shipH / 2, shipW, shipH);
+        }
+        ctx.restore();
+      }
+
+      // Particles
+      for (const pt of game.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life);
+        if (pt.ring) {
+          ctx.strokeStyle = pt.color;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+        }
+        ctx.restore();
+      }
+
+      // Floating Popups
+      ctx.font = `800 ${Math.round(13 * entityScale)}px ${getComputedStyle(document.body).fontFamily}`;
+      ctx.textAlign = 'center';
+      for (const pop of game.popups) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pop.life);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
+
+      // Sector / Level Banner
+      if (game.levelBannerTimer > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, game.levelBannerTimer);
+        ctx.fillStyle = 'rgba(6, 15, 38, 0.78)';
+        ctx.fillRect(0, viewH * 0.36 - 28, viewW, 56);
+        ctx.strokeStyle = '#00f0ff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, viewH * 0.36 - 28);
+        ctx.lineTo(viewW, viewH * 0.36 - 28);
+        ctx.moveTo(0, viewH * 0.36 + 28);
+        ctx.lineTo(viewW, viewH * 0.36 + 28);
+        ctx.stroke();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = `900 ${Math.round(Math.min(24, viewW * 0.05))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(game.levelBannerText, viewW / 2, viewH * 0.36);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function gameLoop(timestamp) {
+      if (!game.lastTime) game.lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - game.lastTime) / 1000);
+      game.lastTime = timestamp;
+
+      if (game.mode === 'title') {
+        for (const s of game.stars) {
+          s.y += s.speed * 0.45 * dt;
+          if (s.y > viewH) { s.y = -4; s.x = Math.random() * viewW; }
+        }
+      } else if (game.mode === 'playing') {
+        updatePlaying(dt);
+      }
+
+      renderGame();
+      updateAndDrawFX();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // =========================================================================
+    // 10. UI CONTROLLERS: TITLE, LECTURER SETTINGS (PIN 1234), HUD ACTIONS
+    // =========================================================================
+    function updateTitleMasteryUI() {
+      const total = QUESTION_BANK.length;
+      const done = masteredIds.length;
+      document.getElementById('title-mastery-text').textContent = `Mastered: ${done} / ${total}`;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      document.getElementById('title-mastery-bar').style.width = `${pct}%`;
+
+      const continueBtn = document.getElementById('btn-continue');
+      if (highestLevel > 1) {
+        continueBtn.style.display = 'inline-flex';
+        continueBtn.textContent = `⚡ CONTINUE (Lvl ${highestLevel})`;
+      } else {
+        continueBtn.style.display = 'none';
+      }
+    }
+
+    document.getElementById('btn-start-new').addEventListener('click', () => startMission(1));
+    document.getElementById('btn-continue').addEventListener('click', () => startMission(highestLevel));
+
+    document.getElementById('btn-reset-progress').addEventListener('click', () => {
+      masteredIds = [];
+      highestLevel = 1;
+      saveJSON(STORAGE_KEYS.MASTERED, []);
+      try { localStorage.setItem(STORAGE_KEYS.HIGHEST_LVL, '1'); } catch {}
+      updateTitleMasteryUI();
+      showToast('↻ Mastery Memory & Level Progress cleared!');
+    });
+
+    document.getElementById('btn-play-again').addEventListener('click', () => startMission(game.level));
+    document.getElementById('btn-back-title').addEventListener('click', () => {
+      game.mode = 'title';
+      updateTitleMasteryUI();
+      showScreen('title');
+    });
+
+    document.getElementById('btn-quit').addEventListener('click', () => {
+      game.mode = 'title';
+      vignette.style.opacity = '0';
+      hud.classList.remove('active');
+      bottomControls.classList.remove('active');
+      updateTitleMasteryUI();
+      showScreen('title');
+    });
+
+    btnMute.addEventListener('click', () => {
+      const m = AudioEngine.toggleMute();
+      btnMute.textContent = m ? '🔇 MUTE' : '🔊 SFX';
+    });
+
+    // Lecturer Gear -> PIN 1234
+    const pinInput = document.getElementById('lecturer-pin-input');
+    const pinError = document.getElementById('pin-error');
+
+    document.getElementById('btn-lecturer-gear').addEventListener('click', () => {
+      pinInput.value = '';
+      pinError.textContent = '';
+      showScreen('pin');
+      setTimeout(() => pinInput.focus(), 80);
+    });
+
+    document.getElementById('btn-pin-cancel').addEventListener('click', () => showScreen('title'));
+
+    function submitPin() {
+      if (pinInput.value.trim() === '1234') {
+        syncSettingsUI();
+        showScreen('settings');
+      } else {
+        pinError.textContent = 'Invalid PIN. Try again.';
+        pinInput.value = '';
+        pinInput.focus();
+      }
+    }
+
+    document.getElementById('btn-pin-submit').addEventListener('click', submitPin);
+    pinInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') submitPin();
+    });
+
+    function syncSettingsUI() {
+      document.querySelectorAll('#toggle-q-seq .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.val === lecturerSettings.questionSeq);
+      });
+      document.querySelectorAll('#toggle-o-seq .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.val === lecturerSettings.optionSeq);
+      });
+      document.getElementById('settings-bank-info').textContent =
+        `Loaded Question Bank: ${QUESTION_BANK.length} questions • Currently Mastered: ${masteredIds.length}`;
+    }
+
+    document.querySelectorAll('#toggle-q-seq .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        lecturerSettings.questionSeq = btn.dataset.val;
+        saveJSON(STORAGE_KEYS.SETTINGS, lecturerSettings);
+        syncSettingsUI();
+      });
+    });
+
+    document.querySelectorAll('#toggle-o-seq .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        lecturerSettings.optionSeq = btn.dataset.val;
+        saveJSON(STORAGE_KEYS.SETTINGS, lecturerSettings);
+        syncSettingsUI();
+      });
+    });
+
+    document.getElementById('btn-settings-close').addEventListener('click', () => {
+      showToast('Lecturer settings saved.');
+      showScreen('title');
+    });
+
+    // =========================================================================
+    // 11. BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('resize', resizeCanvases);
+    resizeCanvases();
+    initStars();
+    updateTitleMasteryUI();
+    requestAnimationFrame(gameLoop);
+  })();
+  </script>
+</body>
+</html>
